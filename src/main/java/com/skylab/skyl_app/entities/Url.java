@@ -21,7 +21,7 @@ public class Url {
     @Column(name = "alias", unique = true, nullable = false)
     private String alias;
 
-    @Column(name = "original_url", nullable = false)
+    @Column(name = "url", nullable = false)
     private String url;
 
     @Column(name = "click_count")
