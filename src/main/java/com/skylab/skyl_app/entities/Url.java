@@ -1,13 +1,11 @@
 package com.skylab.skyl_app.entities;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
+import java.util.UUID;
 
 @Data
 @Entity
@@ -18,24 +16,17 @@ public class Url {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
     private int id;
 
-    @Column(name = "url")
-    private String url;
-
-    @Column(name = "alias")
+    @Column(name = "alias", unique = true, nullable = false)
     private String alias;
 
+    @Column(name = "original_url", nullable = false)
+    private String url;
+
     @Column(name = "click_count")
-    private int clickCount;
+    private int clickCount = 0;
 
-    @ManyToOne
-    @JoinColumn(name = "created_by_id")
-    private User createdBy;
-
-    @Column(name = "expiration_date")
-    private LocalDateTime expirationDate;
-
-
+    @Column(name = "created_by_user_id")
+    private UUID createdByUserId;
 }

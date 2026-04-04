@@ -1,82 +1,68 @@
 package com.skylab.skyl_app.core.configs;
 
-import com.skylab.skyl_app.business.abstracts.UserService;
-import com.skylab.skyl_app.core.security.JwtAuthFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private final JwtAuthFilter jwtAuthFilter;
-
-    private final UserService userService;
-
-    private final PasswordEncoder passwordEncoder;
-
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter, UserService userService, PasswordEncoder passwordEncoder) {
-        this.jwtAuthFilter = jwtAuthFilter;
-        this.userService = userService;
-        this.passwordEncoder = passwordEncoder;
-    }
-
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception {
         return httpSecurity
                 .csrf(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(x ->
-                        x
-                                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                                .requestMatchers("/auth/login").permitAll()
-                                .requestMatchers("/auth/register").hasAnyRole("ADMIN")
-                                .requestMatchers("/emailActivations/**").permitAll()
-                                .requestMatchers("/shorten").hasAnyRole("USER", "ADMIN")
-                                .requestMatchers("/urls/getOriginalUrl/**").permitAll()
-                                .requestMatchers("/urls/getUserUrls").hasAnyRole("USER", "ADMIN")
-                                .requestMatchers("/urls/deleteUrl/**").hasAnyRole("USER", "ADMIN")
-                                .requestMatchers("/urls/updateUrl/**").hasAnyRole("USER", "ADMIN")
-                                .requestMatchers("/urls/**").hasAnyRole("ADMIN")
-                                .requestMatchers("/users/**").hasAnyRole( "ADMIN")
-                                .requestMatchers("/users/changePassword").hasAnyRole("USER", "ADMIN")
-                                .requestMatchers("/api/qrCodes/**").hasAnyRole("USER", "ADMIN")
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/urls/getOriginalUrl/**").permitAll()
 
 
-                                .anyRequest().permitAll()
+                        .requestMatchers("/shorten").hasAnyAuthority("skylapp:access", "skylapp:url:create")
+                        .requestMatchers("/urls/getUserUrls").hasAnyAuthority("skylapp:access", "skylapp:url:get")
+                        .requestMatchers("/urls/deleteUrl/**").hasAnyAuthority("skylapp:url:delete", "skylapp:moderator")
+                        .requestMatchers("/urls/updateUrl/**").hasAnyAuthority("skylapp:url:update", "skylapp:moderator")
 
+                        .requestMatchers("/urls/**").hasAuthority("skylapp:moderator")
+
+                        .requestMatchers("/users/changePassword").hasAnyAuthority("skylapp:access", "skylapp:moderator")
+                        .requestMatchers("/users/**").hasAuthority("skylapp:moderator")
+
+                        .requestMatchers("/api/qrCodes/**").hasAnyAuthority("skylapp:access", "skylapp:qr:create")
+
+                        .requestMatchers("/*").permitAll()
+
+                        .anyRequest().authenticated()
                 )
-                .sessionManagement(x -> x.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authenticationProvider(authenticationProvider())
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                )
                 .build();
     }
 
-    @Bean
-    public AuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider();
-        authenticationProvider.setUserDetailsService(userService);
-        authenticationProvider.setPasswordEncoder(passwordEncoder);
-        return authenticationProvider;
-    }
 
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration) throws Exception {
-        return authenticationConfiguration.getAuthenticationManager();
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(new KeycloakRoleConverter());
+        return converter;
     }
 
 }
-

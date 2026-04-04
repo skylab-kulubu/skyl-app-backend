@@ -20,4 +20,6 @@ public interface UrlService {
 
     List<Url> getUserUrls();
 
+    Url shortenAsAdmin(UrlShortenDto urlShortenDto);
+
 }
